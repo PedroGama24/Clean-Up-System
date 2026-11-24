@@ -1,12 +1,5 @@
 import { History } from "lucide-react";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import type { HistoricoCtoItem } from "@/lib/cto/fetch-historico";
 import { formatDateTimePtBr } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,69 +16,60 @@ type CtoHistoricoAuditoriaProps = {
   className?: string;
 };
 
+/** Linha do tempo de quem criou e atualizou a CTO (mais recente primeiro). */
 export function CtoHistoricoAuditoria({
   items,
   errorMessage,
   className,
 }: CtoHistoricoAuditoriaProps) {
   return (
-    <Card
-      className={cn(
-        "border-border/70 bg-card/50 shadow-md shadow-black/[0.03] ring-1 ring-border/40 dark:shadow-black/25",
-        className,
-      )}
+    <details
+      className={cn("group rounded-2xl border bg-card shadow-sm", className)}
     >
-      <CardHeader>
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40">
-            <History className="size-4 text-foreground" aria-hidden />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <CardTitle className="text-base">Histórico de auditoria</CardTitle>
-            <CardDescription>
-              Criação e atualizações registradas com BKO, data e hora.
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
+      <summary className="flex cursor-pointer select-none items-center gap-2 rounded-2xl px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <History className="size-4 text-muted-foreground" aria-hidden />
+        <span className="font-medium text-sm">Histórico de auditoria</span>
+        <span className="text-muted-foreground text-sm">
+          {errorMessage ? "· não carregou" : `· ${items.length} ${items.length === 1 ? "registro" : "registros"}`}
+        </span>
+        <span className="ml-auto text-muted-foreground text-xs group-open:hidden">Mostrar</span>
+        <span className="ml-auto hidden text-muted-foreground text-xs group-open:inline">Esconder</span>
+      </summary>
+      <div className="border-t px-4 py-3">
         {errorMessage ? (
-          <p
-            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-            role="alert"
-          >
-            {errorMessage}
+          <p className="text-destructive text-sm" role="alert">
+            Não foi possível carregar o histórico. Recarregue a página para tentar de novo.
+            <span className="block text-muted-foreground text-xs">{errorMessage}</span>
           </p>
         ) : items.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Nenhum registro de histórico ainda. Novas ações passarão a ser
-            listadas aqui.
+            Nenhum registro ainda. Cada clean up salvo aparece aqui.
           </p>
         ) : (
-          <ol className="m-0 max-h-[min(24rem,60vh)] space-y-2.5 overflow-y-auto p-0">
-            {items.map((h) => {
-              const contratoTrim = h.contrato?.trim();
-              const acao = acaoLabel(h.acao);
-              const linhaAcao = contratoTrim
-                ? `${acao} (Contrato: ${contratoTrim}) · ${formatDateTimePtBr(h.created_at)}`
-                : `${acao} · ${formatDateTimePtBr(h.created_at)}`;
+          <ol className="m-0 max-h-[min(24rem,60vh)] space-y-0 overflow-y-auto p-0">
+            {items.map((h, i) => {
+              const contrato = h.contrato?.trim();
               return (
-              <li
-                key={h.id}
-                className="rounded-lg border border-border/60 bg-muted/10 px-3.5 py-2.5"
-              >
-                <p className="font-medium text-foreground leading-snug">
-                  {h.bko_nome}
-                </p>
-                <p className="text-muted-foreground text-sm">
-                  {linhaAcao}
-                </p>
-              </li>
+                <li key={h.id} className="relative flex gap-3 pb-3 last:pb-0">
+                  <span className="flex flex-col items-center" aria-hidden>
+                    <span className={cn("mt-1.5 size-2 rounded-full", i === 0 ? "bg-primary" : "bg-border")} />
+                    {i < items.length - 1 ? <span className="mt-1 w-px flex-1 bg-border" /> : null}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm">
+                      <span className="font-medium">{h.bko_nome}</span> {acaoLabel(h.acao).toLowerCase()}
+                      {contrato ? ` · contrato ${contrato}` : ""}
+                    </span>
+                    <span className="block text-muted-foreground text-xs tabular-nums">
+                      {formatDateTimePtBr(h.created_at)}
+                    </span>
+                  </span>
+                </li>
               );
             })}
           </ol>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }

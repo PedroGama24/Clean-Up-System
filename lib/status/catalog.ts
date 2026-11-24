@@ -1,7 +1,16 @@
 // Um catálogo para todo status que a equipe vê (Estilo Virtus, 24/11/2026).
 // Cada status tem um nome, uma cor (tom), um ícone e uma frase dizendo o que significa e o que fazer.
 // Só exibição: as regras continuam no banco e em lib/constants.
-import { CircleCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  Ban,
+  Circle,
+  CircleCheck,
+  MapPinned,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+
+import { PORT_STATUS, type PortStatus } from "@/lib/constants/cto";
 
 /** Sentido fixo em todas as telas: verde deu certo, âmbar precisa de alguém, vermelho falhou, cinza esperando. */
 export type StatusTone = "waiting" | "success" | "attention" | "danger" | "progress" | "info" | "none";
@@ -56,4 +65,72 @@ export function isCtoCritica(vagasAtuais: number): boolean {
 
 export function ocupacaoDe(vagasAtuais: number): StatusEntry {
   return OCUPACAO_STATUS[isCtoCritica(vagasAtuais) ? "critica" : "com_vagas"];
+}
+
+/**
+ * Status de cada porta da CTO. O texto gravado no banco continua o de `PORT_STATUS`;
+ * aqui fica só como ele aparece na tela (nome curto, cor, ícone, explicação) e a tecla de atalho.
+ */
+export type PortStatusEntry = StatusEntry & { value: PortStatus; key: string };
+
+export const PORT_STATUS_CATALOG: PortStatusEntry[] = [
+  {
+    value: PORT_STATUS.COM_CONTRATO,
+    key: "1",
+    label: "Com contrato",
+    tone: "success",
+    icon: CircleCheck,
+    meaning: "Cliente ligado nesta porta, com contrato.",
+    todo: "Cole o número do contrato.",
+  },
+  {
+    value: PORT_STATUS.SEM_CONTRATO,
+    key: "2",
+    label: "Sem contrato",
+    tone: "attention",
+    icon: TriangleAlert,
+    meaning: "Tem algo ligado nesta porta, mas sem contrato no sistema.",
+  },
+  {
+    value: PORT_STATUS.LIVRE_CANCELADO,
+    key: "3",
+    label: "Livre · Cancelado",
+    tone: "waiting",
+    icon: Ban,
+    meaning: "Porta liberada porque o contrato foi cancelado. Conta como vaga livre.",
+    todo: "Cole o número do contrato cancelado.",
+  },
+  {
+    value: PORT_STATUS.LIVRE_MUDANCA_ENDERECO,
+    key: "4",
+    label: "Livre · Mudança",
+    tone: "waiting",
+    icon: MapPinned,
+    meaning: "Porta liberada porque o cliente mudou de endereço. Conta como vaga livre.",
+    todo: "Cole o número do contrato que mudou.",
+  },
+  {
+    value: PORT_STATUS.LIVRE_SEM_QUEDA,
+    key: "5",
+    label: "Livre · Sem queda",
+    tone: "none",
+    icon: Circle,
+    meaning: "Porta livre, sem cliente ligado. Conta como vaga livre.",
+  },
+];
+
+const PORT_STATUS_BY_VALUE = new Map(PORT_STATUS_CATALOG.map((e) => [e.value as string, e]));
+
+/** Entrada do catálogo para o texto gravado; status desconhecido aparece como ele veio, em cinza. */
+export function portStatusEntry(status: string): PortStatusEntry {
+  return (
+    PORT_STATUS_BY_VALUE.get(status) ?? {
+      value: status as PortStatus,
+      key: "",
+      label: status,
+      tone: "waiting",
+      icon: Circle,
+      meaning: "Status fora da lista.",
+    }
+  );
 }

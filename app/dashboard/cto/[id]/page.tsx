@@ -1,14 +1,17 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CtoHistoricoAuditoria } from "@/components/dashboard/cto-historico-auditoria";
 import { EditCtoForm } from "@/components/dashboard/edit-cto-form";
-import { buttonVariants } from "@/components/ui/button";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTimePtBr } from "@/lib/format";
+import { ocupacaoDe } from "@/lib/status/catalog";
 import { buildEditFormDefaults } from "@/lib/cto/build-edit-form-defaults";
 import { getHistoricoCto } from "@/lib/cto/fetch-historico";
 import { createClient } from "@/lib/supabase/server";
 import { fetchTecnicoNomes } from "@/lib/tecnicos/queries";
-import { cn } from "@/lib/utils";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -24,7 +27,7 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
   const { data: cto, error: ctoError } = await supabase
     .from("cadastro_cto")
     .select(
-      "id, cidade, bairro, rua, identificacao_cto, sem_identificacao, tecnologia, possui_cordoaria, hw_ct, hw_cb, hw_cd, hw_bk, valor_caixa, area_caixa, tecnico_campo, contrato, bko_nome, observacoes, olt, slot, pon, capacidade",
+      "id, cidade, bairro, rua, identificacao_cto, sem_identificacao, tecnologia, possui_cordoaria, hw_ct, hw_cb, hw_cd, hw_bk, valor_caixa, area_caixa, tecnico_campo, contrato, bko_nome, observacoes, olt, slot, pon, capacidade, vagas_atuais, ultimo_cleanup",
     )
     .eq("id", id)
     .maybeSingle();
@@ -42,15 +45,12 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
   if (lotesError) {
     return (
       <div className="space-y-4">
-        <Link
-          href="/dashboard"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}
-        >
-          ← Voltar ao painel
-        </Link>
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive text-sm">
-          Erro ao carregar portas: {lotesError.message}
-        </p>
+        <BackLink />
+        <ErrorNotice
+          title="Não foi possível carregar as portas desta CTO."
+          detail={lotesError.message}
+          retryHref={`/dashboard/cto/${id}`}
+        />
       </div>
     );
   }
@@ -59,16 +59,14 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
   if (lotesList.length !== cto.capacidade) {
     return (
       <div className="space-y-4">
-        <Link
-          href="/dashboard"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}
-        >
-          ← Voltar ao painel
-        </Link>
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-amber-950 text-sm dark:text-amber-100">
-          Dados incompletos: esta CTO tem capacidade {cto.capacidade} portas, mas{" "}
-          {lotesList.length} registro(s) em lotes. Corrija no banco antes de editar.
-        </p>
+        <BackLink />
+        <div className="rounded-2xl border border-warning/50 bg-card px-4 py-4 shadow-sm" role="alert">
+          <p className="font-medium text-sm">Esta CTO está com as portas incompletas.</p>
+          <p className="mt-1 text-muted-foreground text-sm">
+            Ela é de {cto.capacidade} portas, mas tem {lotesList.length} registradas. Peça ao
+            administrador para corrigir no banco antes de atualizar.
+          </p>
+        </div>
       </div>
     );
   }
@@ -86,43 +84,46 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
     tecnicos = [];
   }
 
+  const local = [cto.cidade, cto.bairro?.trim(), cto.rua?.trim()].filter(Boolean).join(" · ");
+  const ocupacao = ocupacaoDe(cto.vagas_atuais ?? 0);
+
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-border/70 bg-card/50 p-6 shadow-md shadow-black/[0.03] ring-1 ring-border/40 backdrop-blur-sm sm:p-8 dark:shadow-black/25">
-        <div className="space-y-2">
-          <p className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
-            Auditoria
-          </p>
-          <h1 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            Atualizar Auditoria da CTO
+    <div className="space-y-5">
+      <div>
+        <BackLink />
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-2xl text-foreground sm:text-3xl">
+            {cto.sem_identificacao ? "CTO sem identificação" : cto.identificacao_cto}
           </h1>
-          <p className="max-w-2xl text-muted-foreground text-sm leading-relaxed sm:text-[0.9375rem]">
-            <span className="font-medium text-foreground">
-              {cto.identificacao_cto}
-            </span>
-            {" — "}
-            <span className="text-muted-foreground">{cto.cidade}</span>
-            {" — "}
-            Altere apenas o status das portas que sofreram mudança e clique em
-            Salvar para registrar o Clean Up de hoje. As vagas livres são
-            recalculadas automaticamente ao salvar (cada porta com status
-            começando por Livre conta como vaga livre). Use{" "}
-            <span className="font-medium text-foreground">
-              Gerar Mensagem para Técnico
-            </span>{" "}
-            para copiar o texto do WhatsApp.
-          </p>
+          <StatusBadge entry={ocupacao}>
+            {`${ocupacao.label} · ${cto.vagas_atuais ?? 0} de ${cto.capacidade} livres`}
+          </StatusBadge>
         </div>
-      </section>
-      <CtoHistoricoAuditoria
-        items={historico}
-        errorMessage={historicoError}
-      />
+        <p className="mt-1 text-muted-foreground text-sm">
+          {local}
+          {" · "}último clean up {formatDateTimePtBr(cto.ultimo_cleanup)}
+        </p>
+      </div>
+
       <EditCtoForm
         defaultValues={defaults}
         tecnicos={tecnicos}
         autoOpenTecnicoDialog={autoOpenTecnicoDialog}
       />
+
+      <CtoHistoricoAuditoria items={historico} errorMessage={historicoError} />
     </div>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link
+      href="/dashboard"
+      className="inline-flex items-center gap-1 rounded-md text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArrowLeft className="size-3.5" aria-hidden />
+      CTOs
+    </Link>
   );
 }
