@@ -1,3 +1,4 @@
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { TecnicosManager } from "@/components/dashboard/tecnicos-manager";
 import { fetchTecnicos } from "@/lib/tecnicos/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -15,27 +16,20 @@ export default async function TecnicosPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-border/70 bg-card/50 p-6 shadow-md shadow-black/[0.03] ring-1 ring-border/40 backdrop-blur-sm sm:p-8 dark:shadow-black/25">
-        <div className="space-y-2">
-          <p className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
-            Cadastros
-          </p>
-          <h1 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            Gestão de Técnicos
-          </h1>
-          <p className="max-w-2xl text-muted-foreground text-sm leading-relaxed sm:text-[0.9375rem]">
-            Gerencie a lista de técnicos de campo. Os nomes cadastrados aqui
-            alimentam o seletor de técnico nos formulários de CTO e o filtro do
-            painel.
-          </p>
-        </div>
-      </section>
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl text-foreground sm:text-3xl">Técnicos</h1>
+        <p className="mt-1 text-muted-foreground text-sm">
+          Os técnicos de campo daqui aparecem no Novo clean up e no filtro do painel.
+        </p>
+      </div>
 
       {errorMessage ? (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive text-sm">
-          Erro ao carregar técnicos: {errorMessage}
-        </p>
+        <ErrorNotice
+          title="Não foi possível carregar os técnicos."
+          detail={errorMessage}
+          retryHref="/dashboard/tecnicos"
+        />
       ) : (
         <TecnicosManager tecnicos={tecnicos} />
       )}

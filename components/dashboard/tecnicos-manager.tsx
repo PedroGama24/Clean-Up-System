@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Plus, Trash2, Users } from "lucide-react";
+import { LoaderCircle, Plus, Search, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -25,16 +25,21 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Label } from "@/components/ui/label";
 import { createTecnico, deleteTecnico } from "@/lib/tecnicos/actions";
 import type { Tecnico } from "@/lib/tecnicos/queries";
+
+/** "João" acha "joao": compara sem acento e sem maiúscula. */
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+}
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  const primeira = partes[0]?.[0] ?? "?";
+  const ultima = partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? "") : "";
+  return (primeira + ultima).toUpperCase();
+}
 
 type TecnicosManagerProps = {
   tecnicos: Tecnico[];
@@ -50,6 +55,12 @@ export function TecnicosManager({ tecnicos }: TecnicosManagerProps) {
 
   const [toDelete, setToDelete] = useState<Tecnico | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [busca, setBusca] = useState("");
+  const visiveis = useMemo(() => {
+    const q = semAcento(busca.trim());
+    return q ? tecnicos.filter((t) => semAcento(t.nome).includes(q)) : tecnicos;
+  }, [busca, tecnicos]);
 
   const nomesExistentes = useMemo(
     () => new Set(tecnicos.map((t) => t.nome.trim().toLowerCase())),
@@ -84,7 +95,8 @@ export function TecnicosManager({ tecnicos }: TecnicosManagerProps) {
         toast.error(result.error);
         return;
       }
-      toast.success("Técnico cadastrado.");
+      toast.success(`Técnico ${nomeNormalizado} cadastrado.`);
+      setBusca("");
       setCreateOpen(false);
       resetCreate();
       router.refresh();
@@ -117,63 +129,88 @@ export function TecnicosManager({ tecnicos }: TecnicosManagerProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground text-sm">
-          {tecnicos.length}{" "}
-          {tecnicos.length === 1 ? "técnico cadastrado" : "técnicos cadastrados"}
-        </p>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Label htmlFor="tecnico-busca" className="sr-only">
+            Procurar técnico
+          </Label>
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            id="tecnico-busca"
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Procurar pelo nome…"
+            autoComplete="off"
+            className="h-9 rounded-full bg-card pl-9"
+          />
+        </div>
         <Button
           type="button"
+          className="h-9 rounded-full px-4"
           onClick={() => {
             resetCreate();
             setCreateOpen(true);
           }}
         >
           <Plus aria-hidden />
-          Novo Técnico
+          Novo técnico
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="border-b px-4 py-2.5 text-muted-foreground text-sm" aria-live="polite">
+          {busca.trim()
+            ? `${visiveis.length} de ${tecnicos.length} ${tecnicos.length === 1 ? "técnico" : "técnicos"}`
+            : `${tecnicos.length} ${tecnicos.length === 1 ? "técnico cadastrado" : "técnicos cadastrados"}`}
+        </div>
         {tecnicos.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
             <Users className="size-6 text-muted-foreground" aria-hidden />
+            <p className="text-sm">Nenhum técnico cadastrado ainda.</p>
             <p className="text-muted-foreground text-sm">
-              Nenhum técnico cadastrado ainda. Clique em{" "}
-              <span className="font-medium text-foreground">Novo Técnico</span>{" "}
-              para adicionar o primeiro.
+              Clique em <span className="font-medium text-foreground">Novo técnico</span> para
+              adicionar o primeiro.
             </p>
           </div>
+        ) : visiveis.length === 0 ? (
+          <div className="px-6 py-10 text-center">
+            <p className="text-sm">Nenhum técnico com esse nome.</p>
+            <Button type="button" variant="link" size="sm" onClick={() => setBusca("")}>
+              Limpar busca
+            </Button>
+          </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead className="w-20 text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tecnicos.map((tecnico) => (
-                <TableRow key={tecnico.id}>
-                  <TableCell className="font-medium whitespace-normal">
-                    {tecnico.nome}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon-sm"
-                      onClick={() => setToDelete(tecnico)}
-                      aria-label={`Excluir técnico ${tecnico.nome}`}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="divide-y">
+            {visiveis.map((tecnico) => (
+              <li key={tecnico.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-xs"
+                  >
+                    {iniciais(tecnico.nome)}
+                  </span>
+                  <span className="min-w-0 break-words font-medium text-sm [overflow-wrap:anywhere]">{tecnico.nome}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setToDelete(tecnico)}
+                  aria-label={`Excluir técnico ${tecnico.nome}`}
+                  title="Excluir técnico"
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
@@ -246,10 +283,10 @@ export function TecnicosManager({ tecnicos }: TecnicosManagerProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir técnico</AlertDialogTitle>
+            <AlertDialogTitle>Excluir {toDelete?.nome}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza? Esta ação não pode ser desfeita e excluirá o técnico{" "}
-              {toDelete?.nome} da base.
+              O nome sai da lista de técnicos e não aparece mais para escolher no Novo clean up.
+              As CTOs que já têm esse técnico continuam com o nome salvo. Não dá para desfazer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -266,7 +303,7 @@ export function TecnicosManager({ tecnicos }: TecnicosManagerProps) {
                   Excluindo…
                 </>
               ) : (
-                "Excluir"
+                "Excluir técnico"
               )}
             </Button>
           </AlertDialogFooter>

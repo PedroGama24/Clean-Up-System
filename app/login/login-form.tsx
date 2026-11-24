@@ -5,17 +5,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
+
+/** Erro do login em português simples, dizendo o que fazer (nada de texto do servidor em inglês). */
+function loginErrorMessage(raw: string): string {
+  const m = raw.toLowerCase();
+  if (m.includes("invalid login credentials")) return "E-mail ou senha incorretos. Confira e tente de novo.";
+  if (m.includes("email not confirmed")) return "Seu e-mail ainda não foi confirmado. Abra o link que chegou na sua caixa de entrada.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  if (m.includes("fetch") || m.includes("network")) return "Sem conexão com o servidor. Confira a internet e tente de novo.";
+  return "Não foi possível entrar agora. Tente de novo; se continuar, avise o administrador.";
+}
 
 export function LoginForm() {
   const router = useRouter();
@@ -29,11 +31,13 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setErrorDetail(null);
     setPending(true);
     const supabase = createClient();
     const { error: signError } = await supabase.auth.signInWithPassword({
@@ -42,11 +46,11 @@ export function LoginForm() {
     });
     setPending(false);
     if (signError) {
-      setError(
-        signError.message === "Invalid login credentials"
-          ? "E-mail ou senha incorretos."
-          : signError.message,
-      );
+      setError(loginErrorMessage(signError.message));
+      // Senha errada não precisa de detalhe; os outros erros guardam o texto do servidor para o suporte.
+      if (!signError.message.toLowerCase().includes("invalid login credentials")) {
+        setErrorDetail(signError.message);
+      }
       return;
     }
     router.replace(next);
@@ -54,76 +58,63 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full border-border/80 shadow-lg shadow-black/5 ring-1 ring-border/40 dark:shadow-black/20">
-      <CardHeader className="space-y-1 border-border/60 border-b px-6 pb-5 pt-6">
-        <CardTitle className="font-semibold text-xl tracking-tight">
-          Acesso ao painel
-        </CardTitle>
-        <CardDescription className="text-sm leading-relaxed">
-          Informe o e-mail e a senha fornecidos pelo administrador.
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={handleSubmit}>
-        <CardContent className="flex flex-col gap-5 px-6 pt-6">
-          {error ? (
-            <p
-              className="rounded-lg border border-destructive/35 bg-destructive/5 px-3 py-2.5 text-destructive text-sm leading-snug"
-              role="alert"
-            >
-              {error}
-            </p>
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+    >
+      {error ? (
+        <div
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm leading-snug"
+          role="alert"
+        >
+          {error}
+        {errorDetail ? (
+            <details className="mt-1 text-xs opacity-80">
+              <summary className="cursor-pointer select-none">Detalhe técnico</summary>
+              <span className="break-words">{errorDetail}</span>
+            </details>
           ) : null}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="login-email" className="text-foreground">
-              E-mail corporativo
-            </Label>
-            <Input
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nome@empresa.com.br"
-              className="h-10"
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="login-password" className="text-foreground">
-              Senha
-            </Label>
-            <Input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="h-10"
-            />
-          </div>
-        </CardContent>
-        <CardFooter className="flex flex-col gap-4 px-6 pb-6 pt-2 sm:flex-row sm:items-center sm:justify-between">
-          <Button
-            type="submit"
-            disabled={pending}
-            className="h-10 w-full font-medium sm:w-auto sm:min-w-[7.5rem]"
-          >
-            {pending ? "Entrando…" : "Entrar"}
-          </Button>
-          <p className="text-center text-muted-foreground text-sm sm:text-right">
-            Primeiro acesso?{" "}
-            <Link
-              href="/register"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              Criar conta
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
-    </Card>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-email">E-mail</Label>
+        <Input
+          id="login-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="nome@empresa.com.br"
+          className="h-10"
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-password">Senha</Label>
+        <Input
+          id="login-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="h-10"
+        />
+      </div>
+      <Button type="submit" disabled={pending} className="h-10 w-full rounded-full">
+        {pending ? "Entrando…" : "Entrar"}
+      </Button>
+      <p className="border-t pt-4 text-center text-muted-foreground text-sm">
+        Ainda não tem conta?{" "}
+        <Link
+          href="/register"
+          className="font-medium text-primary-text underline-offset-4 hover:underline"
+        >
+          Pedir acesso
+        </Link>
+      </p>
+    </form>
   );
 }
