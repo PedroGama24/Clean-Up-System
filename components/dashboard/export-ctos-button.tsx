@@ -110,7 +110,7 @@ export function ExportCtosButton() {
       size="lg"
       onClick={handleExport}
       disabled={isLoading}
-      className="inline-flex h-11 w-full shrink-0 justify-center gap-2 font-medium shadow-sm sm:w-auto"
+      className="inline-flex h-9 w-full shrink-0 justify-center gap-2 rounded-full bg-card px-4 font-medium shadow-sm sm:w-auto"
     >
       {isLoading ? (
         <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />

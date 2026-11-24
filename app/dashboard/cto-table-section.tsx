@@ -1,4 +1,5 @@
 import { type CadastroCtoRow } from "@/components/dashboard/cto-data-table";
+import { ErrorNotice } from "@/components/ui/error-notice";
 import { DashboardCtoSection } from "@/components/dashboard/dashboard-cto-section";
 import { fetchDashboardCtos } from "@/lib/cto/fetch-dashboard-ctos";
 import { createClient } from "@/lib/supabase/server";
@@ -10,6 +11,16 @@ export type DashboardSearchParams = {
   tecnico?: string;
   bko?: string;
 };
+
+function retryHref(sp: DashboardSearchParams): string {
+  const qs = new URLSearchParams();
+  for (const key of ["q", "cidade", "tecnico", "bko"] as const) {
+    const value = sp[key];
+    if (value) qs.set(key, value);
+  }
+  const s = qs.toString();
+  return s ? `/dashboard?${s}` : "/dashboard";
+}
 
 export async function CtoTableSection({
   searchParams = {},
@@ -39,9 +50,11 @@ export async function CtoTableSection({
   } catch (e) {
     const message = e instanceof Error ? e.message : "Erro desconhecido";
     return (
-      <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive text-sm">
-        Erro ao carregar CTOs: {message}
-      </p>
+      <ErrorNotice
+        title="Não foi possível carregar as CTOs."
+        detail={message}
+        retryHref={retryHref(searchParams)}
+      />
     );
   }
 }
