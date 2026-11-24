@@ -28,7 +28,7 @@ type PageResult<T> = {
  * Se o servidor tiver um teto menor que PAGE_SIZE, o tamanho da página se ajusta ao que veio.
  * `build` precisa ter uma ordem estável (com desempate por `id`) para a paginação não pular linhas.
  */
-async function fetchAllPages<T>(
+export async function fetchAllPages<T>(
   build: (withCount: boolean) => {
     range: (from: number, to: number) => PromiseLike<PageResult<T>>;
   },

@@ -12,7 +12,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -202,6 +202,8 @@ type CtoDataTableProps = {
 /** Ordenação inicial: último clean up do mais recente (desc) para o mais antigo. */
 const DEFAULT_SORTING: SortingState = [{ id: "ultimo_cleanup", desc: true }];
 
+const PAGE = 100;
+
 const stickyActionsColumnClass =
   "[&_thead_th:last-child]:sticky [&_thead_th:last-child]:right-0 [&_thead_th:last-child]:z-20 [&_thead_th:last-child]:border-border/70 [&_thead_th:last-child]:border-l [&_thead_th:last-child]:bg-card [&_thead_th:last-child]:shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.08)] dark:[&_thead_th:last-child]:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.35)] [&_tbody_td:last-child]:sticky [&_tbody_td:last-child]:right-0 [&_tbody_td:last-child]:z-10 [&_tbody_td:last-child]:border-border/70 [&_tbody_td:last-child]:border-l [&_tbody_td:last-child]:bg-card [&_tbody_td:last-child]:shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.06)] dark:[&_tbody_td:last-child]:bg-card dark:[&_tbody_td:last-child]:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.35)] [&_tbody_tr:hover_td:last-child]:bg-muted/60";
 
@@ -211,6 +213,11 @@ export function CtoDataTable({
   sortResetKey = 0,
 }: CtoDataTableProps) {
   const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING);
+  // Lista longa: desenha 100 linhas por vez (desenhar 2.000 de uma vez deixava o filtro lento).
+  const [visible, setVisible] = useState(PAGE);
+  useEffect(() => {
+    setVisible(PAGE);
+  }, [data, sorting]);
 
   useEffect(() => {
     setSorting(DEFAULT_SORTING);
@@ -245,7 +252,12 @@ export function CtoDataTable({
     );
   }
 
+  const total = data.length;
+  const restantes = total - visible;
+  const nf = new Intl.NumberFormat("pt-BR");
+
   return (
+    <>
     <Table
       className={cn(showRowActions ? stickyActionsColumnClass : undefined)}
     >
@@ -272,7 +284,7 @@ export function CtoDataTable({
         ))}
       </TableHeader>
       <TableBody>
-        {table.getRowModel().rows.map((row) => (
+        {table.getRowModel().rows.slice(0, visible).map((row) => (
           <TableRow key={row.id}>
             {row.getVisibleCells().map((cell) => (
               <TableCell
@@ -289,5 +301,22 @@ export function CtoDataTable({
         ))}
       </TableBody>
     </Table>
+    {restantes > 0 ? (
+      <div className="flex flex-col items-center gap-1 border-t px-4 py-4 sm:flex-row sm:justify-center sm:gap-3">
+        <span className="text-muted-foreground text-sm tabular-nums">
+          Mostrando {nf.format(Math.min(visible, total))} de {nf.format(total)}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="rounded-full"
+          onClick={() => setVisible((v) => v + PAGE)}
+        >
+          Mostrar mais {nf.format(Math.min(PAGE, restantes))}
+        </Button>
+      </div>
+    ) : null}
+    </>
   );
 }

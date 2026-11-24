@@ -93,9 +93,26 @@ type AppliedSearch = { q: string; ids: ReadonlySet<string> | null };
  * Busca geral (`q`): continua no servidor (mesmo ILIKE em identificação, contrato, bairro,
  * rua e contratos dos lotes), mas só devolve IDs; a lista em si já está no navegador.
  */
+/** Parte da busca que dá para fazer na hora, com a lista já carregada (mesmos campos do servidor). */
+function localMatchIds(rows: CadastroCtoRow[], q: string): Set<string> {
+  const needle = q.toLocaleLowerCase("pt-BR");
+  const ids = new Set<string>();
+  for (const r of rows) {
+    if (
+      [r.identificacao_cto, r.contrato, r.bairro, r.rua].some((v) =>
+        (v ?? "").toLocaleLowerCase("pt-BR").includes(needle),
+      )
+    ) {
+      ids.add(r.id);
+    }
+  }
+  return ids;
+}
+
 function useServerSearch(
   initial: { q: string; ids: string[] | null },
   searchAction: (q: string) => Promise<SearchCtoIdsResult>,
+  rows: CadastroCtoRow[],
 ) {
   const [applied, setApplied] = useState<AppliedSearch>(() => ({
     q: initial.q,
@@ -113,6 +130,9 @@ function useServerSearch(
       setApplied({ q: "", ids: null });
       return;
     }
+    // Mostra na hora o que bate na lista carregada; o servidor completa com os contratos das portas.
+    const local = localMatchIds(rows, q);
+    setApplied({ q, ids: local });
     startTransition(async () => {
       let result: SearchCtoIdsResult;
       try {
@@ -126,7 +146,7 @@ function useServerSearch(
         setError(result.error);
         return;
       }
-      setApplied({ q, ids: new Set(result.ids) });
+      setApplied({ q, ids: new Set([...local, ...result.ids]) });
     });
   }
 
@@ -144,6 +164,7 @@ export function DashboardCtoSection({
   const { applied, runSearch, pending, error: searchError } = useServerSearch(
     initialSearch,
     searchAction,
+    data,
   );
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("none");
   const [tableSortResetKey, setTableSortResetKey] = useState(0);
@@ -297,7 +318,6 @@ export function DashboardCtoSection({
                 <Select
                   value={cidade || ALL}
                   onValueChange={(v) => pushFilters({ cidade: v === ALL ? undefined : v })}
-                  disabled={pending}
                 >
                   <SelectTrigger id="filter-cidade" className="h-8 w-full" size="default">
                     <FacetTriggerLabel value={cidade} emptyLabel="Todas" />
@@ -317,7 +337,6 @@ export function DashboardCtoSection({
                 <Select
                   value={tecnico || ALL}
                   onValueChange={(v) => pushFilters({ tecnico: v === ALL ? undefined : v })}
-                  disabled={pending}
                 >
                   <SelectTrigger id="filter-tecnico" className="h-8 w-full" size="default">
                     <FacetTriggerLabel value={tecnico} emptyLabel="Todos" />
@@ -337,7 +356,6 @@ export function DashboardCtoSection({
                 <Select
                   value={bko || ALL}
                   onValueChange={(v) => pushFilters({ bko: v === ALL ? undefined : v })}
-                  disabled={pending}
                 >
                   <SelectTrigger id="filter-bko" className="h-8 w-full" size="default">
                     <FacetTriggerLabel value={bko} emptyLabel="Todos" />
@@ -367,7 +385,6 @@ export function DashboardCtoSection({
                 <button
                   type="button"
                   onClick={chip.onRemove}
-                  disabled={pending}
                   className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={`Tirar filtro ${chip.label}`}
                 >
@@ -381,7 +398,6 @@ export function DashboardCtoSection({
               size="sm"
               className="h-6 px-1"
               onClick={clearAllFilters}
-              disabled={pending}
             >
               Limpar filtros
             </Button>
@@ -392,11 +408,14 @@ export function DashboardCtoSection({
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm" aria-busy={pending}>
         <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5 text-muted-foreground text-sm">
           <span aria-live="polite">
-            {pending
-              ? "Atualizando…"
-              : searchError
-              ? `Não foi possível buscar: ${searchError}`
-              : `${nf.format(filtered.length)} ${filtered.length === 1 ? "CTO" : "CTOs"}${hasActiveFilters ? " com os filtros ligados" : ""}`}
+            {`${nf.format(filtered.length)} ${filtered.length === 1 ? "CTO" : "CTOs"}${hasActiveFilters ? " com os filtros ligados" : ""}`}
+            {pending ? " · procurando também nos contratos das portas…" : null}
+            {searchError && !pending ? (
+              <span className="text-destructive" title={searchError}>
+                {" "}
+                · Não deu para procurar nos contratos das portas. Aperte Enter na busca para tentar de novo.
+              </span>
+            ) : null}
           </span>
         </div>
         {filtered.length === 0 && hasActiveFilters ? (

@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { fetchAllPages } from "@/lib/cto/fetch-dashboard-ctos";
+
 /** Linha completa de `cadastro_cto` usada na exportação CSV (cabeçalho, sem lotes). */
 export type CtoExportRow = {
   identificacao_cto: string | null;
@@ -32,20 +34,18 @@ const EXPORT_COLUMNS =
 
 /**
  * Busca TODOS os registros de `cadastro_cto` para exportação (dump integral).
- * Não aplica filtros de URL (q/cidade/tecnico/bko) nem `.limit()`.
+ * Não aplica filtros de URL (q/cidade/tecnico/bko); lê todas as páginas.
  */
 export async function fetchAllCtosForExport(
   supabase: SupabaseClient,
 ): Promise<CtoExportRow[]> {
-  const { data, error } = await supabase
-    .from("cadastro_cto")
-    .select(EXPORT_COLUMNS)
-    .order("cidade", { ascending: true })
-    .order("identificacao_cto", { ascending: true });
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (data ?? []) as CtoExportRow[];
+  // Paginado de 1.000 em 1.000: sem isso o Supabase parava nas primeiras 1.000 caixas.
+  return fetchAllPages<CtoExportRow>((withCount) =>
+    supabase
+      .from("cadastro_cto")
+      .select(EXPORT_COLUMNS, withCount ? { count: "exact" } : undefined)
+      .order("cidade", { ascending: true })
+      .order("identificacao_cto", { ascending: true })
+      .order("id", { ascending: true }),
+  );
 }
