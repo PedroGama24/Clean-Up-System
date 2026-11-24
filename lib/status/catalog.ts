@@ -13,7 +13,16 @@ import {
 import { PORT_STATUS, type PortStatus } from "@/lib/constants/cto";
 
 /** Sentido fixo em todas as telas: verde deu certo, âmbar precisa de alguém, vermelho falhou, cinza esperando. */
-export type StatusTone = "waiting" | "success" | "attention" | "danger" | "progress" | "info" | "none";
+export type StatusTone =
+  | "waiting"
+  | "success"
+  | "attention"
+  | "danger"
+  | "progress"
+  | "info"
+  | "cancelled"
+  | "moved"
+  | "none";
 
 export const TONE_CLASS: Record<StatusTone, string> = {
   waiting: "bg-muted text-foreground ring-1 ring-border",
@@ -22,6 +31,10 @@ export const TONE_CLASS: Record<StatusTone, string> = {
   danger: "bg-destructive/10 text-destructive ring-1 ring-destructive/30",
   progress: "bg-sky-500/15 text-sky-800 ring-1 ring-sky-500/40 dark:text-sky-300",
   info: "bg-primary/10 text-primary-text ring-1 ring-primary/25",
+  /** Porta liberada por cancelamento (pedido do Pedro, 24/11: cada "Livre" com cor própria). */
+  cancelled: "bg-rose-500/15 text-rose-800 ring-1 ring-rose-500/45 dark:text-rose-300",
+  /** Porta liberada por mudança de endereço. */
+  moved: "bg-sky-500/15 text-sky-800 ring-1 ring-sky-500/45 dark:text-sky-300",
   none: "border border-dashed border-border text-muted-foreground",
 };
 
@@ -95,7 +108,7 @@ export const PORT_STATUS_CATALOG: PortStatusEntry[] = [
     value: PORT_STATUS.LIVRE_CANCELADO,
     key: "3",
     label: "Livre · Cancelado",
-    tone: "waiting",
+    tone: "cancelled",
     icon: Ban,
     meaning: "Porta liberada porque o contrato foi cancelado. Conta como vaga livre.",
     todo: "Cole o número do contrato cancelado.",
@@ -104,7 +117,7 @@ export const PORT_STATUS_CATALOG: PortStatusEntry[] = [
     value: PORT_STATUS.LIVRE_MUDANCA_ENDERECO,
     key: "4",
     label: "Livre · Mudança",
-    tone: "waiting",
+    tone: "moved",
     icon: MapPinned,
     meaning: "Porta liberada porque o cliente mudou de endereço. Conta como vaga livre.",
     todo: "Cole o número do contrato que mudou.",
