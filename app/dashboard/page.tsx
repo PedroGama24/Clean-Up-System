@@ -15,12 +15,6 @@ type PageProps = {
 
 export default async function DashboardPage({ searchParams }: PageProps) {
   const sp = await searchParams;
-  const suspenseKey = [
-    sp.q ?? "",
-    sp.cidade ?? "",
-    sp.tecnico ?? "",
-    sp.bko ?? "",
-  ].join("|");
 
   return (
     <div className="space-y-5">
@@ -47,7 +41,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         </div>
       </div>
 
-      <Suspense key={suspenseKey} fallback={<CtoTableSkeleton />}>
+      {/* Sem `key` por filtro: trocar filtro não remonta a lista nem mostra o esqueleto.
+          Cidade/técnico/BKO filtram no navegador; só a carga inicial passa por aqui. */}
+      <Suspense fallback={<CtoTableSkeleton />}>
         <CtoTableSection searchParams={sp} />
       </Suspense>
     </div>

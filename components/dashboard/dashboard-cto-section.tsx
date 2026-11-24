@@ -1,8 +1,8 @@
 "use client";
 
 import { ListFilter, Search, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState, useTransition } from "react";
 
 import { CtoDataTable, type CadastroCtoRow } from "@/components/dashboard/cto-data-table";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,10 @@ import { StatusDot } from "@/components/ui/status-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { computeDashboardMetrics } from "@/lib/cto/compute-dashboard-metrics";
+import {
+  applyDashboardFilters,
+  type SearchCtoIdsResult,
+} from "@/lib/cto/fetch-dashboard-ctos";
 import { isCtoCritica, OCUPACAO_STATUS } from "@/lib/status/catalog";
 import {
   Select,
@@ -52,13 +56,20 @@ type DashboardCtoSectionProps = {
   distinctBkos: string[];
   /** Nomes de técnicos para o filtro (origem dinâmica em `tecnicos.nome`). */
   tecnicos: string[];
+  /** Busca `q` que veio no link, já resolvida no servidor (`ids` = null quando não há busca). */
+  initialSearch: { q: string; ids: string[] | null };
+  /** Server Action que devolve os IDs das CTOs que batem com a busca geral. */
+  searchAction: (q: string) => Promise<SearchCtoIdsResult>;
 };
 
+/**
+ * Filtros moram na URL (`q`, `cidade`, `tecnico`, `bko`), para um link restaurar a tela.
+ * A URL é trocada com `history.replaceState`: o Next sincroniza `useSearchParams`, mas não
+ * pede nada ao servidor nem remonta a lista. Por isso a troca de filtro é instantânea.
+ */
 function useFilterQuery() {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [pending, startTransition] = useTransition();
 
   function pushFilters(next: Record<string, string | undefined | null>) {
     const sp = new URLSearchParams(searchParams.toString());
@@ -70,24 +81,74 @@ function useFilterQuery() {
       }
     }
     const qs = sp.toString();
-    startTransition(() => {
-      router.replace(qs ? `${pathname}?${qs}` : pathname);
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+  }
+
+  return { searchParams, pushFilters };
+}
+
+type AppliedSearch = { q: string; ids: ReadonlySet<string> | null };
+
+/**
+ * Busca geral (`q`): continua no servidor (mesmo ILIKE em identificação, contrato, bairro,
+ * rua e contratos dos lotes), mas só devolve IDs; a lista em si já está no navegador.
+ */
+function useServerSearch(
+  initial: { q: string; ids: string[] | null },
+  searchAction: (q: string) => Promise<SearchCtoIdsResult>,
+) {
+  const [applied, setApplied] = useState<AppliedSearch>(() => ({
+    q: initial.q,
+    ids: initial.q && initial.ids ? new Set(initial.ids) : null,
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const lastRequest = useRef(0);
+
+  function runSearch(raw: string) {
+    const q = raw.trim();
+    const request = ++lastRequest.current;
+    setError(null);
+    if (!q) {
+      setApplied({ q: "", ids: null });
+      return;
+    }
+    startTransition(async () => {
+      let result: SearchCtoIdsResult;
+      try {
+        result = await searchAction(q);
+      } catch (e) {
+        result = { error: e instanceof Error ? e.message : "Erro desconhecido" };
+      }
+      // Só vale a resposta da busca mais recente.
+      if (request !== lastRequest.current) return;
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setApplied({ q, ids: new Set(result.ids) });
     });
   }
 
-  return { searchParams, pushFilters, pending };
+  return { applied, runSearch, pending, error };
 }
 
 export function DashboardCtoSection({
   data,
   distinctBkos,
   tecnicos,
+  initialSearch,
+  searchAction,
 }: DashboardCtoSectionProps) {
-  const { searchParams, pushFilters, pending } = useFilterQuery();
+  const { searchParams, pushFilters } = useFilterQuery();
+  const { applied, runSearch, pending, error: searchError } = useServerSearch(
+    initialSearch,
+    searchAction,
+  );
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("none");
   const [tableSortResetKey, setTableSortResetKey] = useState(0);
-  // A lista recarrega (e este componente remonta) a cada filtro escolhido: lembrar se o painel
-  // de Filtros estava aberto para ele não fechar no meio da escolha.
+  // Se o componente remontar (ex.: o servidor mandar outra busca), lembrar se o painel de
+  // Filtros estava aberto para ele não fechar no meio da escolha.
   const [filtersOpen, setFiltersOpenState] = useState(() => filtersOpenMemory);
   function setFiltersOpen(next: boolean | ((prev: boolean) => boolean)) {
     setFiltersOpenState((prev) => {
@@ -103,11 +164,12 @@ export function DashboardCtoSection({
   const bko = searchParams.get("bko") ?? "";
 
   const filtered = useMemo(() => {
+    const byFilters = applyDashboardFilters(data, { cidade, tecnico, bko }, applied.ids);
     if (quickFilter === "criticas") {
-      return data.filter((row) => isCtoCritica(row.vagas_atuais));
+      return byFilters.filter((row) => isCtoCritica(row.vagas_atuais));
     }
-    return data;
-  }, [data, quickFilter]);
+    return byFilters;
+  }, [data, cidade, tecnico, bko, applied.ids, quickFilter]);
 
   const metrics = useMemo(() => computeDashboardMetrics(filtered), [filtered]);
 
@@ -119,6 +181,7 @@ export function DashboardCtoSection({
     setQuickFilter("none");
     setTableSortResetKey((k) => k + 1);
     pushFilters({ q: undefined, cidade: undefined, tecnico: undefined, bko: undefined });
+    runSearch("");
   }
 
   function toggleCriticasFilter() {
@@ -126,7 +189,10 @@ export function DashboardCtoSection({
   }
 
   const chips: { key: string; label: string; onRemove: () => void }[] = [];
-  if (q.trim()) chips.push({ key: "q", label: `Busca: “${q.trim()}”`, onRemove: () => pushFilters({ q: undefined }) });
+  if (q.trim()) chips.push({ key: "q", label: `Busca: “${q.trim()}”`, onRemove: () => {
+        pushFilters({ q: undefined });
+        runSearch("");
+      } });
   if (cidade) chips.push({ key: "cidade", label: `Cidade: ${cidade}`, onRemove: () => pushFilters({ cidade: undefined }) });
   if (tecnico) chips.push({ key: "tecnico", label: `Técnico: ${tecnico}`, onRemove: () => pushFilters({ tecnico: undefined }) });
   if (bko) chips.push({ key: "bko", label: `BKO: ${bko}`, onRemove: () => pushFilters({ bko: undefined }) });
@@ -177,6 +243,7 @@ export function DashboardCtoSection({
               const fd = new FormData(e.currentTarget);
               const raw = String(fd.get("q") ?? "");
               pushFilters({ q: raw.trim() === "" ? undefined : raw });
+              runSearch(raw);
             }}
           >
             <Label htmlFor="cto-search" className="sr-only">
@@ -327,6 +394,8 @@ export function DashboardCtoSection({
           <span aria-live="polite">
             {pending
               ? "Atualizando…"
+              : searchError
+              ? `Não foi possível buscar: ${searchError}`
               : `${nf.format(filtered.length)} ${filtered.length === 1 ? "CTO" : "CTOs"}${hasActiveFilters ? " com os filtros ligados" : ""}`}
           </span>
         </div>
