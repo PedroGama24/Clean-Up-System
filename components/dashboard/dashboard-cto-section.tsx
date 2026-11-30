@@ -1,6 +1,6 @@
 "use client";
 
-import { ListFilter, Search, X } from "lucide-react";
+import { Hourglass, ListFilter, Search, X } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 
@@ -14,6 +14,7 @@ import {
   applyDashboardFilters,
   type SearchCtoIdsResult,
 } from "@/lib/cto/fetch-dashboard-ctos";
+import { PRAZO_CLEANUP_DIAS, prazoCleanup } from "@/lib/cto/prazo-cleanup";
 import { isCtoCritica, OCUPACAO_STATUS } from "@/lib/status/catalog";
 import {
   Select,
@@ -184,22 +185,42 @@ export function DashboardCtoSection({
   const tecnico = searchParams.get("tecnico") ?? "";
   const bko = searchParams.get("bko") ?? "";
 
+  const [recentesOn, setRecentesOn] = useState(false);
+
+  const byFilters = useMemo(
+    () => applyDashboardFilters(data, { cidade, tecnico, bko }, applied.ids),
+    [data, cidade, tecnico, bko, applied.ids],
+  );
+  // Clean ups com menos de 30 dias (ainda não podem ser refeitos), contados com os outros filtros ligados.
+  const recentesIds = useMemo(
+    () => new Set(byFilters.filter((row) => prazoCleanup(row.ultimo_cleanup)?.dentroDoPrazo).map((row) => row.id)),
+    [byFilters],
+  );
+  // O número no botão segue os mesmos filtros da lista (inclusive "Só críticas").
+  const recentesCount = useMemo(
+    () =>
+      (quickFilter === "criticas" ? byFilters.filter((row) => isCtoCritica(row.vagas_atuais)) : byFilters).filter(
+        (row) => recentesIds.has(row.id),
+      ).length,
+    [byFilters, quickFilter, recentesIds],
+  );
+
   const filtered = useMemo(() => {
-    const byFilters = applyDashboardFilters(data, { cidade, tecnico, bko }, applied.ids);
-    if (quickFilter === "criticas") {
-      return byFilters.filter((row) => isCtoCritica(row.vagas_atuais));
-    }
-    return byFilters;
-  }, [data, cidade, tecnico, bko, applied.ids, quickFilter]);
+    let rows = byFilters;
+    if (quickFilter === "criticas") rows = rows.filter((row) => isCtoCritica(row.vagas_atuais));
+    if (recentesOn) rows = rows.filter((row) => recentesIds.has(row.id));
+    return rows;
+  }, [byFilters, quickFilter, recentesOn, recentesIds]);
 
   const metrics = useMemo(() => computeDashboardMetrics(filtered), [filtered]);
 
   const facetCount = [cidade, tecnico, bko].filter((v) => v !== "").length;
   const criticasOn = quickFilter === "criticas";
-  const hasActiveFilters = q.trim() !== "" || facetCount > 0 || criticasOn;
+  const hasActiveFilters = q.trim() !== "" || facetCount > 0 || criticasOn || recentesOn;
 
   function clearAllFilters() {
     setQuickFilter("none");
+    setRecentesOn(false);
     setTableSortResetKey((k) => k + 1);
     pushFilters({ q: undefined, cidade: undefined, tecnico: undefined, bko: undefined });
     runSearch("");
@@ -218,6 +239,9 @@ export function DashboardCtoSection({
   if (tecnico) chips.push({ key: "tecnico", label: `Técnico: ${tecnico}`, onRemove: () => pushFilters({ tecnico: undefined }) });
   if (bko) chips.push({ key: "bko", label: `BKO: ${bko}`, onRemove: () => pushFilters({ bko: undefined }) });
   if (criticasOn) chips.push({ key: "criticas", label: "Só críticas", onRemove: () => setQuickFilter("none") });
+  if (recentesOn) {
+    chips.push({ key: "recentes", label: `Feitos há menos de ${PRAZO_CLEANUP_DIAS} dias`, onRemove: () => setRecentesOn(false) });
+  }
 
   const nf = new Intl.NumberFormat("pt-BR");
   const critica = OCUPACAO_STATUS.critica;
@@ -285,6 +309,20 @@ export function DashboardCtoSection({
               className="h-9 rounded-full pl-9"
             />
           </form>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("h-9 rounded-full px-4", recentesOn && "border-sky-500/60 bg-sky-500/10")}
+            aria-pressed={recentesOn}
+            onClick={() => setRecentesOn((on) => !on)}
+            title={`Clean ups feitos há menos de ${PRAZO_CLEANUP_DIAS} dias: ainda não podem ser refeitos`}
+          >
+            <Hourglass aria-hidden />
+            Menos de {PRAZO_CLEANUP_DIAS} dias
+            <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs tabular-nums">
+              {nf.format(recentesCount)}
+            </span>
+          </Button>
           <Button
             type="button"
             variant="outline"

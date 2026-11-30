@@ -5,6 +5,7 @@ import {
   Ban,
   Circle,
   CircleCheck,
+  Hourglass,
   MapPinned,
   TriangleAlert,
   type LucideIcon,
@@ -147,3 +148,12 @@ export function portStatusEntry(status: string): PortStatusEntry {
     }
   );
 }
+
+/** Clean up feito há menos de 30 dias: ainda não pode ser refeito (azul = em andamento). */
+export const PRAZO_STATUS: StatusEntry = {
+  label: "Dentro do prazo",
+  tone: "progress",
+  icon: Hourglass,
+  meaning: "O clean up desta caixa foi feito há menos de 30 dias e ainda não pode ser refeito.",
+  todo: "Copie o aviso e mande para quem pediu.",
+};

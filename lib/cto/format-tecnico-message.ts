@@ -1,4 +1,5 @@
 import { portStatusIsVagaLivre } from "@/lib/constants/cto";
+import { resolveIdentificacaoCtoForPersist } from "@/lib/cto/resolve-identificacao-cto";
 import type { EditCtoFormValues } from "@/lib/validations/edit-cto";
 
 /** Lista em português: "3, 5, 8 e 12". */
@@ -23,9 +24,10 @@ export function formatPortasLivresList(nums: number[]): string {
 export function buildTecnicoCleanUpMessage(
   values: EditCtoFormValues,
 ): string {
+  // Mesmo texto que vai para o banco ("Área 71 - Caixa 4", "BK: … | CD: …" ou o digitado).
   const idCto = values.semIdentificacao
     ? "Sem Identificação"
-    : values.identificacao_cto.trim() || "—";
+    : resolveIdentificacaoCtoForPersist(values).trim() || "—";
   const cidade = values.cidade;
   const tecnico = values.tecnico_campo.trim() || "—";
   const livres = values.portas.filter((p) => portStatusIsVagaLivre(p.status));

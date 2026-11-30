@@ -99,6 +99,27 @@ export function buildEditFormDefaults(
   const tecnologia = semId ? ("" as const) : inferTecnologiaSp(cto);
 
   const identificacaoRaw = cto.identificacao_cto ?? "";
+  const sp = isCidadeComTecnologiaSp(cidade);
+
+  // O campo "Identificação" só é digitado em SP com FH/NK. Nos outros casos ela é montada
+  // ao salvar (HW: "BK: … | CD: …"; fora de SP: "Área X - Caixa Y"). Antes, aqui o texto
+  // montado era "limpo" para só letras e números ("Área 71 - Caixa 4" virava "REA71CAIXA4"),
+  // e esse texto estragado ia para a mensagem do técnico e era gravado de novo ao salvar.
+  const identificacaoDigitada = !semId && sp && (tecnologia === "FH" || tecnologia === "NK");
+
+  // CTO antiga fora de SP sem Área/Caixa separadas: recupera do texto "Área X - Caixa Y".
+  let areaCaixa = cto.area_caixa?.trim() ? cto.area_caixa : "";
+  let valorCaixa = cto.valor_caixa?.trim() ? cto.valor_caixa : "";
+  if (!semId && !sp && !areaCaixa && !valorCaixa) {
+    const m = /^\s*[ÁáAa]rea\s*(.*?)\s*-\s*Caixa\s*(.*?)\s*$/.exec(identificacaoRaw);
+    // Também o texto já estragado por versões antigas ("REA10CAIXA7").
+    const estragado = /^REA([0-9A-Z]*?)CAIXA([0-9A-Z]*)$/.exec(identificacaoRaw.trim());
+    const achado = m ?? estragado;
+    if (achado) {
+      areaCaixa = achado[1] ?? "";
+      valorCaixa = achado[2] ?? "";
+    }
+  }
 
   return {
     id: cto.id,
@@ -108,7 +129,9 @@ export function buildEditFormDefaults(
     semIdentificacao: semId,
     identificacao_cto: semId
       ? identificacaoRaw
-      : sanitizeAlnumUpperInput(identificacaoRaw),
+      : identificacaoDigitada
+        ? sanitizeAlnumUpperInput(identificacaoRaw)
+        : "",
     tecnologia,
     possui_cordoaria:
       cto.possui_cordoaria === true || cto.possui_cordoaria === false
@@ -118,8 +141,8 @@ export function buildEditFormDefaults(
     hw_cb: sanitizeAlnumUpperInput(cto.hw_cb ?? ""),
     hw_cd: sanitizeAlnumUpperInput(cto.hw_cd ?? ""),
     hw_bk: sanitizeAlnumUpperInput(cto.hw_bk ?? ""),
-    area_caixa: cto.area_caixa?.trim() ? cto.area_caixa : "",
-    valor_caixa: cto.valor_caixa?.trim() ? cto.valor_caixa : "",
+    area_caixa: areaCaixa,
+    valor_caixa: valorCaixa,
     tecnico_campo: safeTecnico(cto.tecnico_campo),
     contrato: sanitizeDigitsInput(cto.contrato ?? ""),
     olt: sanitizeOltInput(cto.olt ?? ""),

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { CtoHistoricoAuditoria } from "@/components/dashboard/cto-historico-auditoria";
 import { EditCtoForm } from "@/components/dashboard/edit-cto-form";
+import { PrazoBanner } from "@/components/dashboard/prazo-cleanup";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTimePtBr } from "@/lib/format";
@@ -104,6 +105,8 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
           {" · "}último clean up {formatDateTimePtBr(cto.ultimo_cleanup)}
         </p>
       </div>
+
+      <PrazoBanner ultimoCleanup={cto.ultimo_cleanup} acabouDeSalvar={autoOpenTecnicoDialog} />
 
       <EditCtoForm
         defaultValues={defaults}

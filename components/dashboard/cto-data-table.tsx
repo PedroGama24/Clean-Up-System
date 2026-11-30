@@ -8,11 +8,11 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { AtualizarCtoAction, PrazoCell } from "@/components/dashboard/prazo-cleanup";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTimePtBr } from "@/lib/format";
 import { ocupacaoDe } from "@/lib/status/catalog";
@@ -162,9 +163,17 @@ const buildBaseColumns = (): ColumnDef<CadastroCtoRow>[] => [
         </button>
       );
     },
-    cell: ({ getValue }) => (
-      <span className="inline-block whitespace-nowrap tabular-nums">
-        {formatDateTimePtBr(getValue() as string | null | undefined)}
+    // Data do último clean up e, se faz menos de 30 dias, o selo "Feito há N dias" com o copiar aviso.
+    cell: ({ row }) => (
+      <span className="flex flex-col items-start gap-1">
+        <span className="whitespace-nowrap tabular-nums">
+          {formatDateTimePtBr(row.original.ultimo_cleanup)}
+        </span>
+        <PrazoCell
+          ctoId={row.original.id}
+          ultimoCleanup={row.original.ultimo_cleanup}
+          identificacao={row.original.identificacao_cto}
+        />
       </span>
     ),
   },
@@ -178,17 +187,11 @@ const actionsColumn: ColumnDef<CadastroCtoRow> = {
     <span className="text-muted-foreground whitespace-nowrap">Ações</span>
   ),
   cell: ({ row }) => (
-    <Link
-      href={`/dashboard/cto/${row.original.id}`}
-      className={cn(
-        buttonVariants({ variant: "outline", size: "sm" }),
-        "inline-flex shrink-0 gap-1.5 whitespace-nowrap rounded-full no-underline",
-      )}
-      aria-label={`Atualizar auditoria da CTO ${row.original.identificacao_cto}`}
-    >
-      <RefreshCw className="size-3.5 shrink-0" aria-hidden />
-      <span className="hidden sm:inline">Atualizar</span>
-    </Link>
+    <AtualizarCtoAction
+      ctoId={row.original.id}
+      identificacao={row.original.identificacao_cto}
+      ultimoCleanup={row.original.ultimo_cleanup}
+    />
   ),
   enableSorting: false,
 };
@@ -232,6 +235,8 @@ export function CtoDataTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    // Estado da linha (copiado, aviso aberto) fica preso à CTO, não à posição na lista.
+    getRowId: (row) => row.id,
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
     state: { sorting },
