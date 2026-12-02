@@ -1,6 +1,7 @@
 import { History } from "lucide-react";
 
 import type { HistoricoCtoItem } from "@/lib/cto/fetch-historico";
+import { descreverAlteracoes } from "@/lib/cto/historico-alteracoes";
 import { formatDateTimePtBr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +64,15 @@ export function CtoHistoricoAuditoria({
                     <span className="block text-muted-foreground text-xs tabular-nums">
                       {formatDateTimePtBr(h.created_at)}
                     </span>
+                    {descreverAlteracoes(h.alteracoes).length > 0 ? (
+                      <ul className="mt-1.5 space-y-0.5 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
+                        {descreverAlteracoes(h.alteracoes).map((linha) => (
+                          <li key={linha} className="break-words">
+                            {linha}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </span>
                 </li>
               );

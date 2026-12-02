@@ -86,7 +86,8 @@ export function PortasEditor({
   const pendingFocus = useRef<number | null>(null);
 
   const total = portas.length;
-  const gridCols = total > 8 ? 8 : 4;
+  // 8 por linha na tela larga (caixa de 8 fica numa linha só); 4 por linha no celular.
+  const gridCols = 8;
   const gridRef = useRef<HTMLDivElement>(null);
   /** Quantas portas por linha aparecem de verdade (no celular a caixa de 16 mostra 4 por linha). */
   function colsNow(): number {
@@ -247,7 +248,7 @@ export function PortasEditor({
             </div>
             <div
               ref={gridRef}
-              className={cn("grid gap-2", gridCols === 8 ? "grid-cols-4 sm:grid-cols-8" : "grid-cols-4")}
+              className={cn("grid gap-2", "grid-cols-4 sm:grid-cols-8")}
             >
               {portas.map((p, i) => {
                 const entry = portStatusEntry(p.status);

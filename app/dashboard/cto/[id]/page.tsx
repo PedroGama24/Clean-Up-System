@@ -106,9 +106,15 @@ export default async function EditCtoPage({ params, searchParams }: PageProps) {
         </p>
       </div>
 
-      <PrazoBanner ultimoCleanup={cto.ultimo_cleanup} acabouDeSalvar={autoOpenTecnicoDialog} />
+      {/* key: depois de salvar, a data do clean up muda e a tela recomeça com os dados novos. */}
+      <PrazoBanner
+        key={`banner-${cto.ultimo_cleanup ?? ""}`}
+        ultimoCleanup={cto.ultimo_cleanup}
+        acabouDeSalvar={autoOpenTecnicoDialog}
+      />
 
       <EditCtoForm
+        key={`form-${cto.ultimo_cleanup ?? ""}`}
         defaultValues={defaults}
         tecnicos={tecnicos}
         autoOpenTecnicoDialog={autoOpenTecnicoDialog}

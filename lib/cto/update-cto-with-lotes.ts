@@ -9,6 +9,7 @@ import {
   DUPLICATE_IDENTIFICACAO_CTO_MESSAGE,
   findCadastroCtoDuplicateByIdentificacao,
 } from "./check-duplicate-identificacao-cto";
+import { calcularAlteracoes, erroColunaAlteracoesAusente } from "./historico-alteracoes";
 import { resolveBkoNome } from "./resolve-bko-nome";
 
 function parseOptionalInt(s: string | undefined): number | null {
@@ -40,7 +41,7 @@ export async function updateCtoWithLotesForUser(
 
   const { data: prevRow, error: prevErr } = await supabase
     .from("cadastro_cto")
-    .select("capacidade, tecnico_campo")
+    .select("capacidade, tecnico_campo, contrato")
     .eq("id", data.id)
     .maybeSingle();
 
@@ -85,6 +86,12 @@ export async function updateCtoWithLotesForUser(
     data.observacoes?.trim() === "" || data.observacoes == null
       ? null
       : data.observacoes.trim();
+
+  // Como as portas estavam antes de salvar, para registrar no histórico o que mudou.
+  const { data: prevLotes, error: prevLotesError } = await supabase
+    .from("lotes_cto")
+    .select("numero_porta, status, contrato")
+    .eq("cto_id", data.id);
 
   const bko_nome = await resolveBkoNome(supabase);
   const headerExtras = buildCadastroCtoPersistHeader(data);
@@ -162,12 +169,33 @@ export async function updateCtoWithLotesForUser(
     return { error: insertError.message };
   }
 
-  const { error: historicoError } = await supabase.from("historico_cto").insert({
+  const alteracoes = calcularAlteracoes(
+    {
+      contrato: prevRow?.contrato ?? "",
+      tecnico: prevTecnico,
+      capacidade: prevCap,
+      portas: prevLotesError ? null : (prevLotes ?? []),
+    },
+    {
+      contrato: data.contrato,
+      tecnico: data.tecnico_campo,
+      capacidade: data.capacidade,
+      portas: lotes,
+    },
+  );
+  const historicoBase = {
     cto_id: data.id,
     bko_nome,
     acao: "Atualização",
     contrato: data.contrato.trim(),
-  });
+  };
+  let { error: historicoError } = await supabase
+    .from("historico_cto")
+    .insert({ ...historicoBase, alteracoes });
+  // Enquanto o SQL da coluna `alteracoes` não for rodado no banco, grava como antes.
+  if (erroColunaAlteracoesAusente(historicoError)) {
+    ({ error: historicoError } = await supabase.from("historico_cto").insert(historicoBase));
+  }
   if (historicoError) {
     return { error: historicoError.message };
   }

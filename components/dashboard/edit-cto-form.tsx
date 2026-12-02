@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { updateCtoAction } from "@/app/dashboard/cto/[id]/actions";
 import { CtoConferirStep } from "@/components/cto-form/cto-conferir-step";
+import { AtendimentoBlock } from "@/components/cto-form/atendimento-block";
 import { CtoDadosStep } from "@/components/cto-form/cto-dados-step";
 import { FormStepper } from "@/components/cto-form/form-stepper";
 import {
@@ -57,6 +58,11 @@ export function EditCtoForm({
   const topRef = useRef<HTMLDivElement>(null);
   const enteredConferirAt = useRef(0);
   const [original] = useState(() => defaultValues.portas.map((p) => ({ ...p })));
+  const [antesAtendimento] = useState(() => ({
+    contrato: defaultValues.contrato,
+    tecnico: defaultValues.tecnico_campo,
+    capacidade: defaultValues.capacidade,
+  }));
 
   useEffect(() => {
     if (!autoOpenTecnicoDialog || didAutoOpenTecnico.current) return;
@@ -139,18 +145,23 @@ export function EditCtoForm({
   }
 
   /** Mesma regra de antes: 8 → 16 acrescenta as portas 9–16 livres; 16 → 8 fica só com as 8 primeiras. */
+  // Portas 9–16 guardadas ao trocar 16 → 8: se a pessoa voltar para 16 antes de salvar, elas voltam como estavam.
+  const portasGuardadas = useRef<EditCtoFormValues["portas"] | null>(null);
   function syncPortasForNewCapacity(newCap: 8 | 16) {
     const cur = getValues("portas");
     if (newCap === 16 && cur.length === 8) {
       setValue("portas", [
         ...cur,
-        ...Array.from({ length: 8 }, (_, i) => ({
-          numero_porta: 9 + i,
-          status: PORT_STATUS.LIVRE_SEM_QUEDA,
-          contrato: "",
-        })),
+        ...(portasGuardadas.current ??
+          Array.from({ length: 8 }, (_, i) => ({
+            numero_porta: 9 + i,
+            status: PORT_STATUS.LIVRE_SEM_QUEDA,
+            contrato: "",
+          }))),
       ]);
+      portasGuardadas.current = null;
     } else if (newCap === 8 && cur.length === 16) {
+      portasGuardadas.current = cur.filter((p) => p.numero_porta > 8);
       setValue("portas", cur.filter((p) => p.numero_porta <= 8));
     }
   }
@@ -209,6 +220,11 @@ export function EditCtoForm({
   }
 
   async function goToConferir() {
+    // Contrato e técnico ficam no bloco deste passo: o erro aparece ali mesmo.
+    if (!(await trigger(["contrato", "tecnico_campo"]))) {
+      toast.error("Confira o contrato e o técnico, marcados em vermelho.");
+      return;
+    }
     // Os dados da caixa também precisam estar certos para salvar (o passo 1 pode ter sido pulado).
     clearErrors("root");
     const okDados = await trigger(getNovaCtoStep1TriggerFieldNames(getValues()));
@@ -245,8 +261,9 @@ export function EditCtoForm({
         toast.error(result.error);
         return;
       }
-      toast.success("Clean up de hoje registrado.");
-      router.push("/dashboard");
+      toast.success("Clean up de hoje registrado. Copie a mensagem e envie para o técnico.");
+      // Igual ao Novo clean up: abre a tela da CTO já com a mensagem para o técnico.
+      router.push(`/dashboard/cto/${values.id}?mensagem=1`);
       router.refresh();
     } catch {
       toast.error("Não foi possível salvar. Confira a internet e tente de novo.");
@@ -282,13 +299,13 @@ export function EditCtoForm({
 
       {step === 2 ? (
         <p className="text-muted-foreground text-sm">
-          Mude só as portas que mudaram e salve: o clean up de hoje fica registrado.{" "}
+          Confira contrato e técnico, mude só as portas que mudaram e salve.{" "}
           <button
             type="button"
             className="font-medium text-primary-text underline-offset-4 hover:underline"
             onClick={() => goTo(1)}
           >
-            Editar dados da caixa
+            Outros dados da caixa
           </button>
         </p>
       ) : null}
@@ -353,6 +370,23 @@ export function EditCtoForm({
 
         {step === 2 ? (
           <>
+            <AtendimentoBlock
+              control={novaControl}
+              register={novaRegister}
+              errors={novaErrors}
+              tecnicos={tecnicos}
+              atual={{
+                contrato: watch("contrato") ?? "",
+                tecnico: watch("tecnico_campo") ?? "",
+                capacidade,
+              }}
+              antes={antesAtendimento}
+              onCapacidadeChange={(cap) => {
+                if (cap !== getValues("capacidade")) syncPortasForNewCapacity(cap);
+                setValue("capacidade", cap, { shouldValidate: true });
+              }}
+            />
+            <div className="h-4" aria-hidden />
             <PortasEditor
               portas={portas}
               errors={errors.portas as PortaErrors | undefined}
@@ -385,6 +419,7 @@ export function EditCtoForm({
               register={novaRegister}
               errors={novaErrors}
               original={original}
+              antesAtendimento={antesAtendimento}
               idPrefix="edit"
             />
             <StepFooter

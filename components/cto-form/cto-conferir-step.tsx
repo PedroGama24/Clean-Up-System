@@ -6,6 +6,7 @@ import type { PortaValue } from "@/components/cto-form/portas-editor";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
+import { calcularAlteracoes, descreverAlteracoes } from "@/lib/cto/historico-alteracoes";
 import { resolveIdentificacaoCtoForPersist } from "@/lib/cto/resolve-identificacao-cto";
 import { PORT_STATUS_CATALOG, portStatusEntry } from "@/lib/status/catalog";
 import type { NovaCtoFormValues } from "@/lib/validations/nova-cto";
@@ -25,12 +26,15 @@ export function CtoConferirStep({
   register,
   errors,
   original,
+  antesAtendimento,
   idPrefix = "",
 }: {
   values: NovaCtoFormValues;
   register: UseFormRegister<NovaCtoFormValues>;
   errors: FieldErrors<NovaCtoFormValues>;
   original?: PortaValue[];
+  /** Só no Atualizar: contrato, técnico e tamanho de antes. */
+  antesAtendimento?: { contrato: string; tecnico: string; capacidade: number };
   idPrefix?: string;
 }) {
   const p = idPrefix ? `${idPrefix}_` : "";
@@ -43,16 +47,21 @@ export function CtoConferirStep({
     n: values.portas.filter((porta) => porta.status === entry.value).length,
   })).filter((c) => c.n > 0);
   const comContrato = values.portas.filter((porta) => (porta.contrato ?? "").trim());
-  const mudaram = original
-    ? values.portas.filter((porta, i) => {
-        const antes = original[i];
-        return (
-          !antes ||
-          antes.status !== porta.status ||
-          (antes.contrato ?? "").trim() !== (porta.contrato ?? "").trim()
-        );
-      })
-    : [];
+  // No Atualizar: a mesma lista "antes → agora" que vai para o histórico (não vai na mensagem do técnico).
+  const mudancas =
+    original && antesAtendimento
+      ? descreverAlteracoes(
+          calcularAlteracoes(
+            { ...antesAtendimento, portas: original },
+            {
+              contrato: values.contrato,
+              tecnico: values.tecnico_campo,
+              capacidade: values.capacidade,
+              portas: values.portas,
+            },
+          ),
+        )
+      : [];
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -80,11 +89,20 @@ export function CtoConferirStep({
           ))}
         </div>
         {original ? (
-          <p className="text-sm">
-            {mudaram.length === 0
-              ? "Nenhuma porta mudou. Salvar registra o clean up de hoje assim mesmo."
-              : `Mudaram: ${mudaram.map((porta) => `porta ${porta.numero_porta}`).join(", ")}.`}
-          </p>
+          mudancas.length === 0 ? (
+            <p className="text-sm">Nada mudou. Salvar registra o clean up de hoje assim mesmo.</p>
+          ) : (
+            <div className="rounded-xl bg-muted/60 px-3 py-2 text-sm">
+              <p className="font-medium">O que vai mudar (fica no histórico)</p>
+              <ul className="mt-1 space-y-0.5">
+                {mudancas.map((linha) => (
+                  <li key={linha} className="break-words">
+                    {linha}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
         ) : null}
         {comContrato.length > 0 ? (
           <ul className="max-h-44 space-y-1 overflow-y-auto text-sm">
