@@ -41,7 +41,7 @@ export async function updateCtoWithLotesForUser(
 
   const { data: prevRow, error: prevErr } = await supabase
     .from("cadastro_cto")
-    .select("capacidade, tecnico_campo, contrato")
+    .select("capacidade, tecnico_campo, contrato, rua")
     .eq("id", data.id)
     .maybeSingle();
 
@@ -173,12 +173,14 @@ export async function updateCtoWithLotesForUser(
     {
       contrato: prevRow?.contrato ?? "",
       tecnico: prevTecnico,
+      rua: prevRow?.rua ?? "",
       capacidade: prevCap,
       portas: prevLotesError ? null : (prevLotes ?? []),
     },
     {
       contrato: data.contrato,
       tecnico: data.tecnico_campo,
+      rua: data.rua,
       capacidade: data.capacidade,
       portas: lotes,
     },

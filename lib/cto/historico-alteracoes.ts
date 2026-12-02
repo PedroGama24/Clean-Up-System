@@ -2,6 +2,7 @@
 export type HistoricoAlteracoes = {
   contrato?: { de: string; para: string };
   tecnico?: { de: string; para: string };
+  rua?: { de: string; para: string };
   capacidade?: { de: number; para: number };
   /** Números das portas cujo status ou contrato mudou. */
   portas?: number[];
@@ -18,8 +19,8 @@ function contratoValido(p: PortaLite): string {
 
 export function calcularAlteracoes(
   /** `portas: null` quando não deu para ler as portas de antes: aí não se registra quais mudaram. */
-  antes: { contrato: string; tecnico: string; capacidade: number; portas: PortaLite[] | null },
-  depois: { contrato: string; tecnico: string; capacidade: number; portas: PortaLite[] },
+  antes: { contrato: string; tecnico: string; rua?: string; capacidade: number; portas: PortaLite[] | null },
+  depois: { contrato: string; tecnico: string; rua?: string; capacidade: number; portas: PortaLite[] },
 ): HistoricoAlteracoes | null {
   const alt: HistoricoAlteracoes = {};
   const c0 = antes.contrato.trim();
@@ -28,6 +29,11 @@ export function calcularAlteracoes(
   const t0 = antes.tecnico.trim();
   const t1 = depois.tecnico.trim();
   if (t0 !== t1) alt.tecnico = { de: t0, para: t1 };
+  if (antes.rua !== undefined && depois.rua !== undefined) {
+    const r0 = antes.rua.trim();
+    const r1 = depois.rua.trim();
+    if (r0 !== r1) alt.rua = { de: r0, para: r1 };
+  }
   if (antes.capacidade !== depois.capacidade) {
     alt.capacidade = { de: antes.capacidade, para: depois.capacidade };
   }
@@ -52,6 +58,7 @@ export function descreverAlteracoes(alt: HistoricoAlteracoes | null | undefined)
   const linhas: string[] = [];
   if (alt.contrato) linhas.push(`Contrato: ${alt.contrato.de || "—"} → ${alt.contrato.para || "—"}`);
   if (alt.tecnico) linhas.push(`Técnico: ${alt.tecnico.de || "—"} → ${alt.tecnico.para || "—"}`);
+  if (alt.rua) linhas.push(`Rua: ${alt.rua.de || "—"} → ${alt.rua.para || "—"}`);
   if (alt.capacidade) linhas.push(`Tamanho: ${alt.capacidade.de} → ${alt.capacidade.para} portas`);
   if (alt.portas?.length) {
     linhas.push(`${alt.portas.length === 1 ? "Porta que mudou" : "Portas que mudaram"}: ${alt.portas.join(", ")}`);

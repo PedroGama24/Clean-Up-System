@@ -37,11 +37,12 @@ export function AtendimentoBlock({
   register: UseFormRegister<NovaCtoFormValues>;
   errors: FieldErrors<NovaCtoFormValues>;
   tecnicos: string[];
-  atual: { contrato: string; tecnico: string; capacidade: 8 | 16 };
-  antes: { contrato: string; tecnico: string; capacidade: 8 | 16 };
+  atual: { contrato: string; tecnico: string; rua: string; capacidade: 8 | 16 };
+  antes: { contrato: string; tecnico: string; rua: string; capacidade: 8 | 16 };
   onCapacidadeChange: (cap: 8 | 16) => void;
 }) {
   const contratoReg = register("contrato");
+  const mudouRua = atual.rua.trim() !== antes.rua.trim();
   const mudouContrato = atual.contrato.trim() !== antes.contrato.trim();
   const mudouTecnico = atual.tecnico.trim() !== antes.tecnico.trim();
   const mudouCap = atual.capacidade !== antes.capacidade;
@@ -129,6 +130,22 @@ export function AtendimentoBlock({
           </div>
           <Antes id="edit_atend_cap_antes" mudou={mudouCap} texto={`${antes.capacidade} portas`} />
         </div>
+      </div>
+      {/* Rua: já vem preenchida; só troque se o endereço mudou (ex.: número da rua). */}
+      <div className="mt-4 space-y-1.5">
+        <Label htmlFor="edit_atend_rua">
+          Rua <span className="font-normal text-muted-foreground">· troque só se mudou</span>
+        </Label>
+        <Input
+          id="edit_atend_rua"
+          autoComplete="off"
+          className={cn("h-9", mudouRua && "border-primary")}
+          aria-invalid={!!errors.rua}
+          aria-describedby={mudouRua ? "edit_atend_rua_antes" : undefined}
+          {...register("rua")}
+        />
+        <FieldError errors={[errors.rua]} />
+        <Antes id="edit_atend_rua_antes" mudou={mudouRua} texto={antes.rua} />
       </div>
     </section>
   );

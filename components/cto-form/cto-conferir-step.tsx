@@ -34,7 +34,7 @@ export function CtoConferirStep({
   errors: FieldErrors<NovaCtoFormValues>;
   original?: PortaValue[];
   /** Só no Atualizar: contrato, técnico e tamanho de antes. */
-  antesAtendimento?: { contrato: string; tecnico: string; capacidade: number };
+  antesAtendimento?: { contrato: string; tecnico: string; rua: string; capacidade: number };
   idPrefix?: string;
 }) {
   const p = idPrefix ? `${idPrefix}_` : "";
@@ -56,6 +56,7 @@ export function CtoConferirStep({
             {
               contrato: values.contrato,
               tecnico: values.tecnico_campo,
+              rua: values.rua,
               capacidade: values.capacidade,
               portas: values.portas,
             },

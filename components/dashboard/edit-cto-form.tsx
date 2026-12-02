@@ -61,6 +61,7 @@ export function EditCtoForm({
   const [antesAtendimento] = useState(() => ({
     contrato: defaultValues.contrato,
     tecnico: defaultValues.tecnico_campo,
+    rua: defaultValues.rua,
     capacidade: defaultValues.capacidade,
   }));
 
@@ -221,8 +222,8 @@ export function EditCtoForm({
 
   async function goToConferir() {
     // Contrato e técnico ficam no bloco deste passo: o erro aparece ali mesmo.
-    if (!(await trigger(["contrato", "tecnico_campo"]))) {
-      toast.error("Confira o contrato e o técnico, marcados em vermelho.");
+    if (!(await trigger(["contrato", "tecnico_campo", "rua"]))) {
+      toast.error("Confira contrato, técnico e rua, marcados em vermelho.");
       return;
     }
     // Os dados da caixa também precisam estar certos para salvar (o passo 1 pode ter sido pulado).
@@ -299,7 +300,7 @@ export function EditCtoForm({
 
       {step === 2 ? (
         <p className="text-muted-foreground text-sm">
-          Confira contrato e técnico, mude só as portas que mudaram e salve.{" "}
+          Confira contrato, técnico e rua, mude só as portas que mudaram e salve.{" "}
           <button
             type="button"
             className="font-medium text-primary-text underline-offset-4 hover:underline"
@@ -378,6 +379,7 @@ export function EditCtoForm({
               atual={{
                 contrato: watch("contrato") ?? "",
                 tecnico: watch("tecnico_campo") ?? "",
+                rua: watch("rua") ?? "",
                 capacidade,
               }}
               antes={antesAtendimento}
